@@ -1,7 +1,7 @@
 {
   "id": "oc-tunneled-wled",
   "name": "OC Tunneled WLED",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "OpenCreator WLED for the SBC: drives a WLED strip from the printer state. Heating gradient, a glow that follows the carriage, pause, complete and cooldown effects, layer effects with an editor. In Python, nothing runs on the printer. Settings page on port 8790.",
   "author": "pappicio",
   "homepage": "https://github.com/pappicio/oc-tunneled-wled",

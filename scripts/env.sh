@@ -11,9 +11,10 @@ if ( : < /dev/tty > /dev/tty ) 2>/dev/null; then TTY=1; else TTY=0; fi
 # oc-plugin shows the output of the scripts only at the end: what must be seen now goes to the terminal
 say() { if [ "$TTY" = 1 ]; then printf '%s\n' "$*" > /dev/tty; [ ! -t 1 ] || return 0; fi; printf '%s\n' "$*"; }
 menu() { NAVI="$CONFIG_DIR/.theme/navi.json" NAVI_HOST="$MY_NAME" "$PYTHON" -I "$PLUGIN_DIR/scripts/oc_navi.py" "$1" "OC WLED" 8790 "/" "$ICON" 92 || true; }
-# the Klipper config of the printer, through its Moonraker: it answers only in SoC mode
+# the Klipper config of the printer: through its Moonraker in SoC mode, through its API Server in tunneled mode
 printer_macros() {
     IP="$("$PYTHON" -I "$PLUGIN_DIR/scripts/oc_other.py" find 2>/dev/null)" || { echo "Printer not found: its macros are left as they are."; return 0; }
     "$PYTHON" -I "$PLUGIN_DIR/scripts/apply_macros.py" "$1-remote" "$IP" ${2:+"$2"} 2>/dev/null ||
-        echo "The Moonraker of the printer does not answer now (tunneled mode): for the WLED_ / light macros in SoC mode too, update this plugin while the printer is in SoC mode."
+        "$PYTHON" -I "$PLUGIN_DIR/scripts/printer_bridge.py" "$1" "$IP" ${2:+"$2"} ||
+        echo "For the WLED_ / light macros in SoC mode too: update api-server on the printer, then this plugin again."
 }

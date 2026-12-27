@@ -55,8 +55,8 @@ power supply. Which strip, how many amperes, wiring and mounting are in the
 - With a strip the printer's own light is not needed: `[led chamber_led]` is written in `my-printer.cfg` with
   `initial_WHITE: 0.0`. If you change the value it is kept; if the section is already yours it is not touched.
 
-The macros of the printer are written through its Moonraker, which answers only in SoC mode: if you install in tunneled mode and
-want them there too, run `oc-plugin update` once in SoC mode, or `sh scripts/update.sh` in the plugin folder.
+The macros of the printer are written through its Moonraker in SoC mode, and through its
+[API Server](https://github.com/pappicio/api-server) (1.24.6 or newer) in tunneled mode, when that Moonraker is off.
 
 ## Files
 

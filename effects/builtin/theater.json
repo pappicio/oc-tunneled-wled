@@ -1,0 +1,19 @@
+{
+  "format": "oc-wled-effect/1",
+  "name": "Luci da teatro",
+  "author": "pappicio",
+  "position": "builtin",
+  "description": "Luci a passo che scorrono.",
+  "duration_s": 6,
+  "layers": [
+    {
+      "type": "theater",
+      "colors": [
+        "#ffb000",
+        "#ff4000"
+      ],
+      "count": 3,
+      "speed": 1
+    }
+  ]
+}

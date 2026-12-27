@@ -1,0 +1,97 @@
+# OC Tunneled WLED
+
+[OpenCreator WLED](https://github.com/pappicio/oc-wled) for the **SBC** (Raspberry, Radxa, Orange Pi...) of a Creator 5 with
+OpenCreator: a WLED strip that shows what the printer is doing. In Python, standard library only: **nothing is compiled and
+nothing runs on the printer**.
+
+<img src="docs/web-page.png" alt="Settings page with the live preview of the strip" width="700">
+
+> **Disclaimer:** use this plugin at your own risk. The author takes no responsibility for any damage to the printer, to
+> prints, to property or to people caused by using it.
+
+Same page, same settings, same effects and same light as the version for the printer.
+
+## Printer or SBC?
+
+| Where | Plugin |
+|---|---|
+| **SBC** (this one, in Python) | `oc-plugin install https://github.com/pappicio/oc-tunneled-wled` |
+| **Printer** (native C) | `oc-plugin install https://github.com/pappicio/oc-wled` |
+
+**Only one of the two is installed.** If the printer already has its own, this installer says so and stops. To move here: run it
+once (it **copies the settings** of the one on the printer), remove that one on the printer, run it again.
+
+It works in **tunneled and in SoC mode**, as long as the SBC is on: it asks the Mode Monitor of the SBC which mode is in use, and
+reads the Moonraker of the machine that is printing.
+
+## Install
+
+On the SBC, as your normal user (for example `pi`), with Python 3.9 or newer:
+
+    oc-plugin install https://github.com/pappicio/oc-tunneled-wled
+
+Then open `http://opencreatorsbc.local:8790/` (also in the Mainsail menu, "OC WLED"), tab **WLED**, and press **Search**. In WLED
+enable **Config > Sync Interfaces > Receive UDP realtime**. Update: `oc-plugin update oc-tunneled-wled`. Remove:
+`oc-plugin remove oc-tunneled-wled`; the settings stay in `~/printer_data/oc_wled_data`.
+
+## The strip
+
+You need an ESP32 with [WLED](https://install.wled.me) 0.14 or newer, on the same network, and an addressable strip with its own
+power supply. Which strip, how many amperes, wiring and mounting are in the
+[README of oc-wled](https://github.com/pappicio/oc-wled#requirements): nothing changes here.
+
+> **230 V can kill.** Unplug everything before touching the wires.
+
+![Wiring of power supply, ESP32 and LED strip](docs/wiring.svg)
+
+## What it does
+
+- **Heating** gradient, **ready**, **printing** with a glow that follows the carriage, **paused**, **complete**, **cancelled**,
+  **cooldown**, **error**, **idle**, waiting for Klipper. Each one can be changed, tested or switched off.
+- Three virtual segments (X1, Y, X2) on one strip, with calibration and tests.
+- **Layer effects**: 56 ready-made, and an editor to make, export and import others. The files are the same as oc-wled's.
+- **WLED tab**: search, network, name, number of LEDs, data pin and light at power-on.
+- Macros `WLED_ON`, `WLED_OFF`, `WLED_TOGGLE`, `WLED_BRIGHTNESS BRIGHTNESS=1..100`, here and on the printer.
+- With a strip the printer's own light is not needed: `[led chamber_led]` is written in `my-printer.cfg` with
+  `initial_WHITE: 0.0`. If you change the value it is kept; if the section is already yours it is not touched.
+
+The macros of the printer are written through its Moonraker, which answers only in SoC mode: if you install in tunneled mode and
+want them there too, run `oc-plugin update` once in SoC mode, or `sh scripts/update.sh` in the plugin folder.
+
+## Files
+
+| | |
+|---|---|
+| `app/oc_wled.py` | the service: page, API, loops |
+| `app/engine.py` | from the state of the printer to the frame |
+| `app/layers.py`, `app/wledfx.py` | layer effects, and those in the style of WLED |
+| `app/wled.py` | frames over UDP and the JSON API of WLED, always by IP |
+| `tests/run.py` | the whole service against a fake strip and printer (`sudo python3 tests/run.py`) |
+
+## What it installs or checks
+
+The OpenCreator plugins work together, so installing or updating any of them checks that these are present on both
+machines, and installs the missing ones:
+
+| Machine | Plugin | What it is for |
+|---|---|---|
+| Creator 5 | [opencreator-mdns](https://github.com/pappicio/opencreator-mdns) | the name `opencreatorsoc.local` |
+| Creator 5 | [api-server](https://github.com/pappicio/api-server) | dashboard of the Creator, SoC / tunneled switch, sync with the SBC |
+| SBC | [oc-tunneled-mode-monitor](https://github.com/pappicio/oc-tunneled-mode-monitor) | dashboard of the SBC, SoC / tunneled switch, sync with the Creator |
+| SBC | [oc-tunneled-mdns](https://github.com/pappicio/oc-tunneled-mdns) | the name `opencreatorsbc.local` |
+
+For itself, this plugin also installs or checks:
+
+- the WLED macros and the light of the printer in `my-printer.cfg`, on the SBC and on the printer (a copy
+  `.bak.oc-wled-<date>` is made first; Klipper is restarted only if something changed and nothing is printing)
+- the Mainsail menu entry of the SBC
+
+- After `oc-plugin link` nothing asks for a password. Without the link the installer asks user, SSH port and password of the
+  other machine; the password goes to `ssh` only and is not stored.
+- **An update asks nothing** when everything is there. During a print nothing is installed on the other machine.
+- **Uninstalling** removes only this plugin, never the ones in the table.
+
+## Credits
+
+The effects of the **WLED** list are inspired by those of [WLED](https://github.com/wled/WLED) by Christian Schwinne and the WLED
+contributors, and were written from scratch: they contain no WLED code. This project is not affiliated with or endorsed by WLED.

@@ -1,0 +1,125 @@
+"""What the user ticked for the page on the touchscreen: actions ("s:paused") and effects ("b:fire", "u:mine").
+
+One choice for this plugin and for oc-wled: it is on the board of the API Server of the printer, and a copy is here. It is read
+there once, when this service starts, and written only when a tick changes; the higher "rev" wins. While the printer does not
+answer the copy here is used, and it is asked again once a minute until it does."""
+import json
+import os
+import threading
+import urllib.error
+import urllib.request
+
+import config
+import layers
+from engine import TEST_STATES
+from net import resolve
+
+KEY, MOST, AGAIN = "oc-wled-screen", 40, 60.0
+FIRST = ["s:heating", "s:printing", "s:paused", "s:complete"]
+STATES = {"idle": "Idle", "heating": "Heating", "heating_bed": "Bed heating", "ready": "Ready", "printing": "Printing",
+          "paused": "Paused", "complete": "Print finished", "cancelled": "Print cancelled", "cooldown": "Cooldown",
+          "error": "Error", "klipper_wait": "Waiting Klipper", "klipper_ok": "Klipper ready"}
+
+
+def clean(raw):
+    """A valid {"rev", "items"}, or None."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("items"), list) or not isinstance(raw.get("rev"), int) or raw["rev"] < 0:
+        return None
+    items = []
+    for x in raw["items"]:
+        if isinstance(x, str) and x not in items and (x[2:] in TEST_STATES if x.startswith("s:") else layers.ID.fullmatch(x)):
+            items.append(x)
+    return {"rev": raw["rev"], "items": items[:MOST]}
+
+
+class Screen:
+    def __init__(self, path, library, creator, stop, log):
+        self.path, self.library, self.creator, self.stop, self.log = path, library, creator, stop, log
+        self.lock, self.wake, self.changes, self.made = threading.Lock(), threading.Event(), 0, None
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.now = clean(json.load(f))
+        except (OSError, ValueError):
+            self.now = None
+        self.now = self.now or {"rev": 0, "items": list(FIRST)}
+        self.port = int(os.environ.get("OC_PRINTER_API_PORT") or 8765)
+
+    def start(self):
+        threading.Thread(target=self.run, daemon=True).start()
+        self.wake.set()
+
+    # ------------------------------------------------------------ the ticks
+
+    def keep(self, new):
+        self.now, self.made = new, None
+        config.write_atomic(self.path, json.dumps(new))
+
+    def set(self, items):
+        new = clean({"rev": self.now["rev"] + 1, "items": items})
+        if new is None or len(new["items"]) != len(items):
+            raise ValueError("at most %d actions and effects, each one once" % MOST)
+        with self.lock:
+            self.keep(new)
+        self.wake.set()
+        return new
+
+    def edited(self):
+        """An effect was saved or deleted: its name may be another."""
+        self.changes, self.made = self.changes + 1, None
+
+    def label(self):
+        return "%d.%d" % (self.now["rev"], self.changes)
+
+    def buttons(self):
+        """[{"id", "text"}] in the order of the ticks, without effects that are not on this machine."""
+        if self.made is None:
+            out = []
+            for x in self.now["items"]:
+                try:
+                    out.append({"id": x, "text": STATES[x[2:]] if x[0] == "s" else self.library.load(x)["name"]})
+                except (OSError, ValueError):
+                    pass
+            self.made = out
+        return self.made
+
+    # ------------------------------------------------------------ the board of the printer
+
+    def run(self):
+        while not self.stop.is_set():
+            self.wake.wait()
+            self.wake.clear()
+            while not self.stop.is_set() and not self.sync():
+                self.wake.wait(AGAIN)
+                self.wake.clear()
+
+    def ask(self, ip, data=None):
+        request = urllib.request.Request("http://%s:%d/api/data/%s" % (ip, self.port, KEY), data=data)
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5) as r:
+            return json.load(r)
+
+    def sync(self):
+        ip = resolve(self.creator)
+        if not ip:
+            return False
+        try:
+            try:
+                there = clean(json.loads(self.ask(ip).get("value") or "null"))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                there = None
+            except (ValueError, AttributeError):
+                there = None
+            with self.lock:
+                mine = self.now
+                if there and there["rev"] > mine["rev"]:
+                    self.keep(there)
+                    self.log(1, "touchscreen: choice of the printer, %d buttons" % len(there["items"]))
+                    return True
+            if mine["rev"] and (not there or there["rev"] < mine["rev"]):
+                self.ask(ip, json.dumps(mine).encode())
+                self.log(1, "touchscreen: choice sent to the printer")
+        except (OSError, ValueError) as e:
+            self.log(2, "touchscreen: the API Server of the printer does not answer: %s" % e)
+            return False
+        return self.now is mine         # changed meanwhile: once more

@@ -37,6 +37,7 @@ printer = {"webhooks": {"state": "ready"}, "print_stats": {"state": "standby", "
            "virtual_sdcard": {"progress": 0}, "toolhead": {"homed_axes": "xyz", "extruder": "extruder"},
            "motion_report": {"live_position": [128, 128, 5, 0], "live_velocity": 0}, "heater_bed": {"temperature": 25, "target": 0},
            "extruder": {"temperature": 25, "target": 0}, "led chamber_led": {"color_data": [[0, 0, 0, 0.7]]}}
+board = {"value": '{"rev": 7, "items": ["s:paused", "b:fire", "u:gone", "s:bad", 5]}', "read": 0}
 screen = {"agent": None, "ask": [], "answers": []}
 state = {"mode": b"on", "up": True, "scripts": []}
 
@@ -130,6 +131,17 @@ class Monitor(Fake):
         self.out(state["mode"])
 
 
+class Board(Fake):
+    """The board of the API Server of the printer."""
+    def do_GET(self):
+        board["read"] += 1
+        self.out({"key": "oc-wled-screen", "value": board["value"], "age_s": 1} if board["value"] else {}, 200 if board["value"] else 404)
+
+    def do_POST(self):
+        board["value"] = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.out({"success": True})
+
+
 def serve(kind, address):
     s = http.server.ThreadingHTTPServer(address, kind)
     threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -146,13 +158,13 @@ def listen():
 
 
 serve(Wled, ("127.0.0.2", 80))
-moon, monitor = serve(Moon, ("127.0.0.1", 0)), serve(Monitor, ("127.0.0.1", 0))
+moon, monitor, api = [serve(k, (ip, 0)) for k, ip in ((Moon, "127.0.0.1"), (Monitor, "127.0.0.1"), (Board, "127.0.0.3"))]
 threading.Thread(target=listen, daemon=True).start()
 data = tempfile.mkdtemp(prefix="oc-wled-test-")
 with open(os.path.join(data, "config.json"), "w") as f:
     json.dump({"moonraker_url": "http://127.0.0.1:%d" % moon, "wled": {"host": "127.0.0.2"}, "log_level": "debug"}, f)
 service = subprocess.Popen([sys.executable, "-B", os.path.join(ROOT, "app", "oc_wled.py"), "--data-dir", data, "--port", "18790"],
-                           env=dict(os.environ, OC_MODE_MONITOR="http://127.0.0.1:%d" % monitor),
+                           env=dict(os.environ, OC_PRINTER_API_PORT=str(api), OC_PRINTER_HOST="127.0.0.3", OC_MODE_MONITOR="http://127.0.0.1:%d" % monitor),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 
 
@@ -222,8 +234,22 @@ try:
     check("touchscreen: off and on", touch("power", on=False)["result"]["on"] is False and wait(lambda: not strip["on"])
           and touch("power", on=True)["result"]["on"] is True and wait(lambda: strip["on"]))
     check("touchscreen: brightness", touch("brightness", value=80)["result"]["brightness"] == 80 and wait(lambda: strip["bri"] == 204))
-    check("touchscreen: test", touch("test", state="paused")["result"]["testing"] and wait(lambda: now()["state"] == "paused"))
-    check("touchscreen: wrong requests", all("error" in touch(m, **a) for m, a in (("brightness", {}), ("test", {"state": "x"}), ("config", {}))))
+    check("ticks: read once from the printer", wait(lambda: call("/api/screen")[1] == {"rev": 7, "items": ["s:paused", "b:fire", "u:gone"]})
+          and board["read"] == 1, (call("/api/screen"), board))
+    check("ticks: buttons, without the effect that is not here", [b["id"] for b in touch("buttons")["result"]["items"]] == ["s:paused", "b:fire"])
+    check("ticks: a change goes to the printer", call("/api/screen", {"items": ["b:fire", "s:complete"]})[1]["rev"] == 8
+          and wait(lambda: json.loads(board["value"]) == {"rev": 8, "items": ["b:fire", "s:complete"]}), board)
+    check("ticks: wrong ones", [call("/api/screen", x)[0] for x in ({}, {"items": "x"}, {"items": ["s:no"]}, {"items": ["b:../x"]}, {"items": ["b:fire", "b:fire"]})] == [400] * 5)
+    got = touch("play", id="s:complete")["result"]
+    check("play an action", got["testing"] and got["id"] == "s:complete" and wait(lambda: now()["state"] == "complete"), got)
+    call("/api/power", {"on": False})
+    got = touch("play", id="b:fire", keep=True)["result"]
+    check("play an effect, kept: the strip comes on", got["on"] and got["id"] == "b:fire" and got["playing"], got)
+    printer["print_stats"].update(state="printing", filament_used=50)
+    check("a print ends it", wait(lambda: now()["testing"] is False and now()["state"] == "printing"))
+    printer["print_stats"].update(state="standby", filament_used=0)
+    check("touchscreen: wrong requests", all("error" in touch(m, **a) for m, a in (
+        ("brightness", {}), ("play", {"id": "b:aurora"}), ("play", {}), ("config", {}))))
     touch("test_stop")
 
     check("tests", all(call("/api/test", {"state": s, "seconds": 5})[0] == 200 and wait(lambda s=s: now()["state"] == s.replace("_bed", ""))

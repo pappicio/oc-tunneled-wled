@@ -41,7 +41,9 @@ class Status:
 class Test:
     """A state shown on request, from the page."""
 
-    def __init__(self, state, now, seconds, progress=None, motion=None, fixed=None, x2_inverted=False, custom=None):
+    def __init__(self, state, now, seconds, progress=None, motion=None, fixed=None, x2_inverted=False, custom=None, name="", item="",
+                 keep=False):
+        self.name, self.item, self.keep = name, item, keep       # keep: until a print starts
         self.state, self.progress, self.motion = state, progress, motion
         self.fixed, self.x2_inverted, self.custom = fixed, x2_inverted, custom      # fixed: (x, y), 0..1 of the travel
         self.start, self.until = now, now + seconds
@@ -181,7 +183,7 @@ class Engine:
 
     def _decide_inner(self, now, grace):
         states, s = self.cfg["states"], self.status
-        if self.test and now >= self.test.until:
+        if self.test and (now >= self.test.until or self.test.keep and s.connected and s.print_state in ("printing", "paused")):
             self.test = None
             self.log(1, "test finished")
         if self.test:

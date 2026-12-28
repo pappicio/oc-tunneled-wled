@@ -24,11 +24,12 @@ import wled  # noqa: E402
 from agent import Agent  # noqa: E402
 from engine import TEST_STATES, Engine, Status, Test  # noqa: E402
 from moonraker import Moonraker  # noqa: E402
+from screen import STATES, Screen  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 with open(os.path.join(ROOT, "opencreator-plugin.json"), encoding="utf-8") as _f:
     VERSION = json.load(_f)["version"]
-CREATOR = "opencreatorsoc.local"
+CREATOR = os.environ.get("OC_PRINTER_HOST") or "opencreatorsoc.local"
 MONITOR = os.environ.get("OC_MODE_MONITOR") or "http://127.0.0.1:8765"
 MAX_BODY = 64 * 1024
 INFO_EVERY = 15.0
@@ -83,6 +84,7 @@ class Daemon:
         self.light = tuple(color) if saved.get("active") and isinstance(color, list) and len(color) == 4 and \
             all(config.is_number(v) for v in color) else None               # the printer's own light, as it was
         self.last_pos, self.moved_at = None, -9e9
+        self.screen = Screen(self.path("screen.json"), self.library, CREATOR, self.stop, self.log)
 
     def read_json(self, name):
         try:
@@ -323,6 +325,25 @@ class Daemon:
         self.log(1, "test %s for %.0f s" % (state, seconds))
         return {"ok": True}
 
+    def play(self, item, keep):
+        """A button of the touchscreen: 10 seconds, or with "keep" until it is stopped or a print starts."""
+        if not isinstance(item, str) or not any(b["id"] == item for b in self.screen.buttons()):
+            raise Bad("not one of the buttons")
+        state, custom = item[2:], None
+        if item[0] == "s":
+            name = STATES[state]
+        else:
+            custom = self.library.load(item)
+            state, name = "complete", custom["name"]
+        with self.lock:
+            keep = keep is True and self.status.print_state not in ("printing", "paused")
+            self.engine.seg_led = {}
+            self.engine.test = Test(state, time.monotonic(), 9e9 if keep else 10.0, custom=custom, name=name, item=item,
+                                    keep=keep)
+        if self.manual_off:
+            self.set_power(True)
+        self.log(1, "touchscreen: %s%s" % (name, ", kept on" if keep else ""))
+
     def wled_preview(self, host, data):
         if not host:
             raise wled.Problem("no WLED chosen")
@@ -358,6 +379,8 @@ class Daemon:
             return self.status_json()
         if path == "/api/config":
             return {"config": self.cfg, "defaults": config.DEFAULTS, "test_states": list(TEST_STATES)}
+        if path == "/api/screen":
+            return self.screen.now
         if path == "/api/effects":
             return {"effects": self.library.listing(lambda text: self.log(0, text)), "states": list(layers.STATES),
                     "max_layers": layers.MAX_LAYERS}
@@ -367,6 +390,8 @@ class Daemon:
         host = str(data.get("host") or "").strip() or self.cfg["wled"]["host"]
         if path == "/api/config":
             return {"config": self.set_config(data)}
+        if path == "/api/screen":
+            return self.screen.set(data.get("items") if isinstance(data.get("items"), list) else [None])
         if path == "/api/effects/get":
             eid = data.get("id")
             return {"effect": self.library.load(eid), "id": eid, "builtin": eid[0] == "b"}
@@ -377,6 +402,7 @@ class Daemon:
             else:
                 self.library.delete(data.get("id"))
             self.engine.reload_custom()
+            self.screen.edited()
             return out
         if path.startswith("/api/wled/"):
             if path.endswith("/check"):
@@ -501,11 +527,13 @@ def main():
                     d.stop.wait(2)
         threading.Thread(target=run, daemon=True).start()
     Agent(d, VERSION, "https://github.com/pappicio/oc-tunneled-wled").start()
+    d.screen.start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
     d.log(0, "%s, web page on port %d" % (VERSION, a.port))
     server.serve_forever()
     d.stop.set()
+    d.screen.wake.set()
     d.release()
     d.log(0, "stopped")
 

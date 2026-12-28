@@ -29,7 +29,8 @@ class Agent(threading.Thread):
     def state(self, _=None):
         s = self.service.status_json()
         return {"on": not s["wled"]["manual_off"], "brightness": s["wled"]["brightness"], "state": s["state"],
-                "strip": s["wled"]["ok"], "chosen": bool(s["wled"]["host"]), "enabled": s["enabled"], "testing": s["testing"]}
+                "strip": s["wled"]["ok"], "chosen": bool(s["wled"]["host"]), "enabled": s["enabled"], "testing": s["testing"],
+                "playing": getattr(self.service.engine.test, "name", ""), "id": getattr(self.service.engine.test, "item", ""), "buttons": self.service.screen.label()}
 
     def post(self, path, data):
         self.service.post(path, data)
@@ -43,8 +44,11 @@ class Agent(threading.Thread):
             return self.post("/api/power", {"on": asked.get("on")})
         if method == "brightness":
             return self.post("/api/brightness", {"value": asked.get("value")})
-        if method == "test":
-            return self.post("/api/test", {"state": asked.get("state"), "seconds": 10})
+        if method == "buttons":
+            return dict(self.state(), items=self.service.screen.buttons())
+        if method == "play":
+            self.service.play(asked.get("id"), asked.get("keep"))
+            return self.state()
         if method == "test_stop":
             return self.post("/api/test/stop", {})
         raise ValueError("unknown request")

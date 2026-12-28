@@ -56,11 +56,13 @@ power supply. Which strip, how many amperes, wiring and mounting are in the
   `initial_WHITE: 0.0`. If you change the value it is kept; if the section is already yours it is not touched.
 
 - **A page on the touchscreen** of the printer, with [HappyScreen](https://opencreatorcfw.github.io/happyscreen/) 0.8.0 or newer:
-  strip on and off, brightness, what it is showing, four effects to try. It is in **Settings**, **HappyPlugins**; for a tile on
+  strip on and off, brightness, what it is showing, and a button for each action and effect that you tick with **HappyScreen**
+  in the settings page (up to 40). A tap plays it for 10 seconds, or until a print starts with **Keep it on**. It is in **Settings**, **HappyPlugins**; for a tile on
   the home screen hold a widget there and add **WLED**. Without HappyScreen nothing is installed on the printer.
 
-The page talks with this plugin through Moonraker, never through Klipper: it can be used during a print. The API Server of the
-printer (1.24.7 or newer) puts it there. The macros of the printer are written through its Moonraker in SoC mode, and through its
+The ticks are kept on the printer, in its API Server, so they are the same for this plugin and for oc-wled: they are read once, when
+the plugin starts, and written only when one changes. The page talks with this plugin through Moonraker, never through Klipper: it can be used during a print. The API Server of the
+printer (1.24.8 or newer) puts it there. The macros of the printer are written through its Moonraker in SoC mode, and through its
 [API Server](https://github.com/pappicio/api-server) (1.24.6 or newer) in tunneled mode, when that Moonraker is off.
 
 ## Files
@@ -71,6 +73,7 @@ printer (1.24.7 or newer) puts it there. The macros of the printer are written t
 | `app/engine.py` | from the state of the printer to the frame |
 | `app/layers.py`, `app/wledfx.py` | layer effects, and those in the style of WLED |
 | `app/agent.py` | the answers for the page on the touchscreen, through Moonraker |
+| `app/screen.py` | the ticks for the touchscreen, shared with the printer |
 | `app/wled.py` | frames over UDP and the JSON API of WLED, always by IP |
 | `tests/run.py` | the whole service against a fake strip and printer (`sudo python3 tests/run.py`) |
 

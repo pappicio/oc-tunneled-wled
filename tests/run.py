@@ -37,7 +37,7 @@ printer = {"webhooks": {"state": "ready"}, "print_stats": {"state": "standby", "
            "virtual_sdcard": {"progress": 0}, "toolhead": {"homed_axes": "xyz", "extruder": "extruder"},
            "motion_report": {"live_position": [128, 128, 5, 0], "live_velocity": 0}, "heater_bed": {"temperature": 25, "target": 0},
            "extruder": {"temperature": 25, "target": 0}, "led chamber_led": {"color_data": [[0, 0, 0, 0.7]]}}
-board = {"value": '{"rev": 7, "items": ["s:paused", "b:fire", "u:gone", "s:bad", 5]}', "read": 0}
+board = {"value": '{"rev": 7, "items": ["s:paused", "b:fire", "u:gone", "s:bad", 5]}', "read": 0, "pages": []}
 screen = {"agent": None, "ask": [], "answers": []}
 state = {"mode": b"on", "up": True, "scripts": []}
 
@@ -138,6 +138,10 @@ class Board(Fake):
         self.out({"key": "oc-wled-screen", "value": board["value"], "age_s": 1} if board["value"] else {}, 200 if board["value"] else 404)
 
     def do_POST(self):
+        if self.path == "/api/cmd/oc-happyscreen":
+            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])).decode())
+            board["pages"].append(asked)
+            return self.out({"success": True, "stdout": "page %s\n" % list(asked)[0]})
         board["value"] = self.rfile.read(int(self.headers["Content-Length"])).decode()
         self.out({"success": True})
 
@@ -234,7 +238,8 @@ try:
     check("touchscreen: off and on", touch("power", on=False)["result"]["on"] is False and wait(lambda: not strip["on"])
           and touch("power", on=True)["result"]["on"] is True and wait(lambda: strip["on"]))
     check("touchscreen: brightness", touch("brightness", value=80)["result"]["brightness"] == 80 and wait(lambda: strip["bri"] == 204))
-    check("ticks: read from the printer", wait(lambda: call("/api/screen")[1] == {"rev": 7, "items": ["s:paused", "b:fire", "u:gone"]}), (call("/api/screen"), board))
+    check("ticks: read from the printer", wait(lambda: call("/api/screen")[1] == {
+        "rev": 7, "on": True, "items": ["s:paused", "b:fire", "u:gone"], "note": "page install"}), (call("/api/screen"), board))
     reads = board["read"]
     touch("state")
     time.sleep(0.5)
@@ -246,7 +251,15 @@ try:
     check("ticks: and for the web page", call("/api/screen")[1]["rev"] == 11)
     check("ticks: buttons, without the effect that is not here", [b["id"] for b in touch("buttons")["result"]["items"]] == ["s:paused", "b:fire"])
     check("ticks: a change goes to the printer", call("/api/screen", {"items": ["b:fire", "s:complete"]})[1]["rev"] == 12
-          and wait(lambda: json.loads(board["value"]) == {"rev": 12, "items": ["b:fire", "s:complete"]}), board)
+          and wait(lambda: json.loads(board["value"]) == {"rev": 12, "on": True, "items": ["b:fire", "s:complete"]}), board)
+    check("page: put there once", board["pages"] == [{"install": "oc-wled"}], board)
+    got = call("/api/screen", {"on": False})[1]
+    check("page: switched off, the ticks stay", got["on"] is False and got["items"] == ["b:fire", "s:complete"] and wait(
+        lambda: board["pages"][-1] == {"remove": "oc-wled"} and json.loads(board["value"])["on"] is False), board)
+    board["value"] = '{"rev": 20, "on": true, "items": ["b:fire", "s:complete"]}'
+    call("/api/screen")
+    check("page: switched on by the other plugin", wait(lambda: board["pages"][-1] == {"install": "oc-wled"}) and len(board["pages"]) == 3, board)
+    check("page: wrong values", [call("/api/screen", {"on": x})[0] for x in ("x", 1, None)] == [400] * 3)
     check("ticks: wrong ones", [call("/api/screen", x)[0] for x in ({}, {"items": "x"}, {"items": ["s:no"]}, {"items": ["b:../x"]}, {"items": ["b:fire", "b:fire"]})] == [400] * 5)
     got = touch("play", id="s:complete")["result"]
     check("play an action", got["testing"] and got["id"] == "s:complete" and wait(lambda: now()["state"] == "complete"), got)

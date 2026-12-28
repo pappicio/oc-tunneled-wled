@@ -60,9 +60,10 @@ power supply. Which strip, how many amperes, wiring and mounting are in the
   in the settings page (up to 40). A tap plays it for 10 seconds, or until a print starts with **Keep it on**. It is in **Settings**, **HappyPlugins**; for a tile on
   the home screen hold a widget there and add **WLED**. Without HappyScreen nothing is installed on the printer.
 
-The ticks are kept on the printer, in its API Server, so they are the same for this plugin and for oc-wled: they are read when
+**Add to HappyScreen**, under the tabs of the settings page, puts the page on the touchscreen or takes it away; the ticks stay.
+The switch and the ticks are kept on the printer, in its API Server, so they are the same for this plugin and for oc-wled: they are read when
 the plugin starts, when its web page or the one on the touchscreen opens and when the mode changes, and written only when one changes. The page talks with this plugin through Moonraker, never through Klipper: it can be used during a print. The API Server of the
-printer (1.24.8 or newer) puts it there. The macros of the printer are written through its Moonraker in SoC mode, and through its
+printer (1.24.10 or newer) puts it there. The macros of the printer are written through its Moonraker in SoC mode, and through its
 [API Server](https://github.com/pappicio/api-server) (1.24.6 or newer) in tunneled mode, when that Moonraker is off.
 
 ## Files

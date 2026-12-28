@@ -391,7 +391,9 @@ class Daemon:
         if path == "/api/config":
             return {"config": self.set_config(data)}
         if path == "/api/screen":
-            return self.screen.set(data.get("items") if isinstance(data.get("items"), list) else [None])
+            if not ("items" in data or "on" in data) or not isinstance(data.get("items", []), list):
+                raise Bad("'items' or 'on' expected")
+            return self.screen.set(data)
         if path == "/api/effects/get":
             eid = data.get("id")
             return {"effect": self.library.load(eid), "id": eid, "builtin": eid[0] == "b"}

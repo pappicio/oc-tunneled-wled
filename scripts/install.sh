@@ -21,5 +21,5 @@ printer_macros install "http://$MY_NAME:8790"
 say "[3/4] Menu of Mainsail"
 menu add
 say "[4/4] Page on the touchscreen of the printer"
-printer_page install
+if grep -q '"on": false' "$DATA_DIR/screen.json" 2>/dev/null; then echo "Switched off in the settings page."; else printer_page install; fi
 say "Done. Settings: http://$MY_NAME:8790/   In WLED: Config > Sync Interfaces > Receive UDP realtime."

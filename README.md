@@ -52,7 +52,7 @@ power supply. Which strip, how many amperes, wiring and mounting are in the
 - **Layer effects**: 56 ready-made, and an editor to make, export and import others. The files are the same as oc-wled's.
 - **WLED tab**: search, network, name, number of LEDs, data pin and light at power-on.
 - Macros `WLED_ON`, `WLED_OFF`, `WLED_TOGGLE`, `WLED_BRIGHTNESS BRIGHTNESS=1..100`, here and on the printer.
-- With a strip the printer's own light is not needed: `[led chamber_led]` is written in `my-printer.cfg` with
+- With a strip the printer's own light is not needed: `[led chamber_led]` is written in our own file (`oc-tunneled-wled.cfg`) with
   `initial_WHITE: 0.0`. If you change the value it is kept; if the section is already yours it is not touched.
 
 - **A page on the touchscreen** of the printer, with [HappyScreen](https://opencreatorcfw.github.io/happyscreen/) 0.8.0 or newer:
@@ -92,7 +92,7 @@ machines, and installs the missing ones:
 
 For itself, this plugin also installs or checks:
 
-- the WLED macros and the light of the printer in `my-printer.cfg`, on the SBC and on the printer (a copy
+- the WLED macros and the light of the printer in `oc-tunneled-wled.cfg`, on the SBC and on the printer (a copy
   `.bak.oc-wled-<date>` is made first; Klipper is restarted only if something changed and nothing is printing)
 - the Mainsail menu entry of the SBC
 - the WLED page of HappyScreen, on the printer

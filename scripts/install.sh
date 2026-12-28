@@ -15,8 +15,8 @@ sh "$PLUGIN_DIR/scripts/oc-side.sh" only oc-wled "OC WLED" 8790 "${1:-}"
 
 say "[1/4] The printer and the SBC: mDNS, API Server, Mode Monitor"
 sh "$PLUGIN_DIR/scripts/oc-peer.sh" sbc "${1:-}" || true
-say "[2/4] WLED macros in my-printer.cfg, here and on the printer"
-"$PYTHON" -I "$PLUGIN_DIR/scripts/apply_macros.py" install "$CONFIG_DIR" http://127.0.0.1:8790 || say "WARNING: my-printer.cfg not set up."
+say "[2/4] WLED macros in the Klipper config, here and on the printer"
+"$PYTHON" -I "$PLUGIN_DIR/scripts/apply_macros.py" install "$CONFIG_DIR" http://127.0.0.1:8790 || say "WARNING: Klipper macros not set up."
 printer_macros install "http://$MY_NAME:8790"
 say "[3/4] Menu of Mainsail"
 menu add

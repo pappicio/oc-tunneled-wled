@@ -2,7 +2,7 @@
 
 [OpenCreator WLED](https://github.com/pappicio/oc-wled) for the **SBC** (Raspberry, Radxa, Orange Pi...) of a Creator 5 with
 OpenCreator: a WLED strip that shows what the printer is doing. In Python, standard library only: **nothing is compiled and
-nothing runs on the printer**.
+no service runs on the printer**.
 
 <img src="docs/web-page.png" alt="Settings page with the live preview of the strip" width="700">
 
@@ -55,7 +55,12 @@ power supply. Which strip, how many amperes, wiring and mounting are in the
 - With a strip the printer's own light is not needed: `[led chamber_led]` is written in `my-printer.cfg` with
   `initial_WHITE: 0.0`. If you change the value it is kept; if the section is already yours it is not touched.
 
-The macros of the printer are written through its Moonraker in SoC mode, and through its
+- **A page on the touchscreen** of the printer, with [HappyScreen](https://opencreatorcfw.github.io/happyscreen/) 0.8.0 or newer:
+  strip on and off, brightness, what it is showing, four effects to try. It is in **Settings**, **HappyPlugins**; for a tile on
+  the home screen hold a widget there and add **WLED**. Without HappyScreen nothing is installed on the printer.
+
+The page talks with this plugin through Moonraker, never through Klipper: it can be used during a print. The API Server of the
+printer (1.24.7 or newer) puts it there. The macros of the printer are written through its Moonraker in SoC mode, and through its
 [API Server](https://github.com/pappicio/api-server) (1.24.6 or newer) in tunneled mode, when that Moonraker is off.
 
 ## Files
@@ -65,6 +70,7 @@ The macros of the printer are written through its Moonraker in SoC mode, and thr
 | `app/oc_wled.py` | the service: page, API, loops |
 | `app/engine.py` | from the state of the printer to the frame |
 | `app/layers.py`, `app/wledfx.py` | layer effects, and those in the style of WLED |
+| `app/agent.py` | the answers for the page on the touchscreen, through Moonraker |
 | `app/wled.py` | frames over UDP and the JSON API of WLED, always by IP |
 | `tests/run.py` | the whole service against a fake strip and printer (`sudo python3 tests/run.py`) |
 
@@ -85,6 +91,7 @@ For itself, this plugin also installs or checks:
 - the WLED macros and the light of the printer in `my-printer.cfg`, on the SBC and on the printer (a copy
   `.bak.oc-wled-<date>` is made first; Klipper is restarted only if something changed and nothing is printing)
 - the Mainsail menu entry of the SBC
+- the WLED page of HappyScreen, on the printer
 
 - After `oc-plugin link` nothing asks for a password. Without the link the installer asks user, SSH port and password of the
   other machine; the password goes to `ssh` only and is not stored.

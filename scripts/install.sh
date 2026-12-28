@@ -13,11 +13,13 @@ mkdir -p "$DATA_DIR"
 "$PYTHON" -I "$PLUGIN_DIR/app/import_settings.py" "$DATA_DIR" || true
 sh "$PLUGIN_DIR/scripts/oc-side.sh" only oc-wled "OC WLED" 8790 "${1:-}"
 
-say "[1/3] The printer and the SBC: mDNS, API Server, Mode Monitor"
+say "[1/4] The printer and the SBC: mDNS, API Server, Mode Monitor"
 sh "$PLUGIN_DIR/scripts/oc-peer.sh" sbc "${1:-}" || true
-say "[2/3] WLED macros in my-printer.cfg, here and on the printer"
+say "[2/4] WLED macros in my-printer.cfg, here and on the printer"
 "$PYTHON" -I "$PLUGIN_DIR/scripts/apply_macros.py" install "$CONFIG_DIR" http://127.0.0.1:8790 || say "WARNING: my-printer.cfg not set up."
 printer_macros install "http://$MY_NAME:8790"
-say "[3/3] Menu of Mainsail"
+say "[3/4] Menu of Mainsail"
 menu add
+say "[4/4] Page on the touchscreen of the printer"
+printer_page install
 say "Done. Settings: http://$MY_NAME:8790/   In WLED: Config > Sync Interfaces > Receive UDP realtime."

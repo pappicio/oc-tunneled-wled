@@ -18,3 +18,9 @@ printer_macros() {
         "$PYTHON" -I "$PLUGIN_DIR/scripts/printer_bridge.py" "$1" "$IP" ${2:+"$2"} ||
         echo "For the WLED_ / light macros in SoC mode too: update api-server on the printer, then this plugin again."
 }
+# the page on the touchscreen of the printer (HappyScreen 0.8.0 or later): its API Server puts it there
+printer_page() {
+    IP="$("$PYTHON" -I "$PLUGIN_DIR/scripts/oc_other.py" find 2>/dev/null)" || { echo "Printer not found: the page of its touchscreen is left as it is."; return 0; }
+    "$PYTHON" -I "$PLUGIN_DIR/scripts/printer_bridge.py" "page-$1" "$IP" ||
+        [ "$1" = remove ] || echo "For the page on the touchscreen: update api-server on the printer, then this plugin again."
+}

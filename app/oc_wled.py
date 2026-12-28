@@ -21,6 +21,7 @@ import config  # noqa: E402
 import fx  # noqa: E402
 import layers  # noqa: E402
 import wled  # noqa: E402
+from agent import Agent  # noqa: E402
 from engine import TEST_STATES, Engine, Status, Test  # noqa: E402
 from moonraker import Moonraker  # noqa: E402
 
@@ -499,6 +500,7 @@ def main():
                     d.log(0, "ERROR in %s: %s: %s" % (loop.__name__, type(e).__name__, e))
                     d.stop.wait(2)
         threading.Thread(target=run, daemon=True).start()
+    Agent(d, VERSION, "https://github.com/pappicio/oc-tunneled-wled").start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
     d.log(0, "%s, web page on port %d" % (VERSION, a.port))

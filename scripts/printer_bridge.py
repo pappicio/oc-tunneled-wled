@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The WLED macros on the printer in tunneled mode: its Moonraker is off, its API Server (1.24.6 or later) writes them.
+"""What this plugin asks the API Server of the printer (its bridge), in tunneled mode too, when that Moonraker is off.
 
-usage: printer_bridge.py install HOST API_URL
-       printer_bridge.py remove  HOST"""
+usage: printer_bridge.py install HOST API_URL       the WLED macros (API Server 1.24.6 or later)
+       printer_bridge.py remove  HOST
+       printer_bridge.py page-install HOST          the page of HappyScreen (API Server 1.24.7 or later)
+       printer_bridge.py page-remove  HOST"""
 import json
 import os
 import sys
@@ -13,9 +15,13 @@ PORT = int(os.environ.get("OC_PRINTER_API_PORT") or 8765)
 
 
 def main():
-    asked = {"install": sys.argv[3]} if sys.argv[1] == "install" else {"remove": True}
+    what, host = sys.argv[1:3]
+    if what.startswith("page-"):
+        command, asked = "oc-happyscreen", {what[5:]: "oc-wled"}
+    else:
+        command, asked = "oc-wled-macros", {"install": sys.argv[3]} if what == "install" else {"remove": True}
     try:
-        request = urllib.request.Request("http://%s:%d/api/cmd/oc-wled-macros" % (sys.argv[2], PORT), json.dumps(asked).encode(),
+        request = urllib.request.Request("http://%s:%d/api/cmd/%s" % (host, PORT, command), json.dumps(asked).encode(),
                                          {"Content-Type": "application/json", "X-OC-Timeout": "30"}, method="POST")
         with urllib.request.urlopen(request, timeout=35) as r:
             answer = json.load(r)

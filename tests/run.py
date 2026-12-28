@@ -37,6 +37,7 @@ printer = {"webhooks": {"state": "ready"}, "print_stats": {"state": "standby", "
            "virtual_sdcard": {"progress": 0}, "toolhead": {"homed_axes": "xyz", "extruder": "extruder"},
            "motion_report": {"live_position": [128, 128, 5, 0], "live_velocity": 0}, "heater_bed": {"temperature": 25, "target": 0},
            "extruder": {"temperature": 25, "target": 0}, "led chamber_led": {"color_data": [[0, 0, 0, 0.7]]}}
+screen = {"agent": None, "ask": [], "answers": []}
 state = {"mode": b"on", "up": True, "scripts": []}
 
 
@@ -81,7 +82,35 @@ class Wled(Fake):
 
 
 class Moon(Fake):
+    def frame(self):
+        head = self.rfile.read(2)
+        size = head[1] & 0x7F
+        size = int.from_bytes(self.rfile.read(2), "big") if size == 126 else size
+        mask = self.rfile.read(4)
+        return json.loads(bytes(b ^ mask[k & 3] for k, b in enumerate(self.rfile.read(size))))
+
+    def tell(self, message):
+        raw = json.dumps(message).encode()
+        self.wfile.write(b"\x81" + (bytes([len(raw)]) if len(raw) < 126 else b"\x7e" + len(raw).to_bytes(2, "big")) + raw)
+        self.wfile.flush()
+
+    def socket(self):
+        """What Moonraker does with an agent: a request of the touchscreen goes to it, and its answer comes back."""
+        self.send_response(101)
+        self.end_headers()
+        screen["agent"] = self.frame()["params"]
+        self.tell({"jsonrpc": "2.0", "method": "notify_proc_stat_update", "params": [{"x": "y" * 300}]})
+        self.tell({"jsonrpc": "2.0", "result": {"connection_id": 1}, "id": 1})
+        self.close_connection = True
+        while state["up"]:
+            if screen["ask"]:
+                self.tell(dict(screen["ask"].pop(0), jsonrpc="2.0", id=77))
+                screen["answers"].append(self.frame())
+            time.sleep(0.02)
+
     def do_GET(self):
+        if self.path == "/websocket" and state["up"]:
+            return self.socket()
         if not state["up"]:
             return self.out(b"no", 503)
         if self.path.endswith("/list"):
@@ -137,6 +166,12 @@ def call(path, body=None):
         return e.code, json.loads(e.read())
 
 
+def touch(method, **params):
+    count = len(screen["answers"])
+    screen["ask"].append({"method": method, "params": params})
+    return screen["answers"][-1] if wait(lambda: len(screen["answers"]) > count, 9) else None
+
+
 def now():
     return call("/api/status")[1]
 
@@ -180,6 +215,16 @@ try:
     check("survives a restart", json.load(open(os.path.join(data, "state.json"))) == {"off": True})
     check("on", call("/api/power", {"on": True})[1]["on"] and wait(lambda: strip["on"] and strip["live"]))
     check("brightness", call("/api/brightness", {"value": "50"})[0] == 200 and wait(lambda: strip["bri"] == 128) and now()["wled"]["brightness"] == 50)
+
+    check("touchscreen: signed up to Moonraker", wait(lambda: screen["agent"]) and (screen["agent"]["client_name"], screen["agent"]["type"]) == ("oc_wled", "agent"))
+    got = touch("state")
+    check("touchscreen: state", got and got["id"] == 77 and got["result"]["on"] is True and got["result"]["brightness"] == 50 and got["result"]["strip"], got)
+    check("touchscreen: off and on", touch("power", on=False)["result"]["on"] is False and wait(lambda: not strip["on"])
+          and touch("power", on=True)["result"]["on"] is True and wait(lambda: strip["on"]))
+    check("touchscreen: brightness", touch("brightness", value=80)["result"]["brightness"] == 80 and wait(lambda: strip["bri"] == 204))
+    check("touchscreen: test", touch("test", state="paused")["result"]["testing"] and wait(lambda: now()["state"] == "paused"))
+    check("touchscreen: wrong requests", all("error" in touch(m, **a) for m, a in (("brightness", {}), ("test", {"state": "x"}), ("config", {}))))
+    touch("test_stop")
 
     check("tests", all(call("/api/test", {"state": s, "seconds": 5})[0] == 200 and wait(lambda s=s: now()["state"] == s.replace("_bed", ""))
                        for s in ("heating_bed", "error", "cooldown", "klipper_ok")))

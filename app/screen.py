@@ -1,8 +1,9 @@
 """What the user ticked for the page on the touchscreen: actions ("s:paused") and effects ("b:fire", "u:mine").
 
 One choice for this plugin and for oc-wled: it is on the board of the API Server of the printer, and a copy is here. It is read
-there once, when this service starts, and written only when a tick changes; the higher "rev" wins. While the printer does not
-answer the copy here is used, and it is asked again once a minute until it does."""
+there when this service starts, when a page (web or touchscreen) opens and when the Moonraker in use changes, and written only
+when a tick changes; the higher "rev" wins. While the printer does not answer the copy here is used, and it is asked again once a
+minute until it does."""
 import json
 import os
 import threading
@@ -36,6 +37,7 @@ class Screen:
     def __init__(self, path, library, creator, stop, log):
         self.path, self.library, self.creator, self.stop, self.log = path, library, creator, stop, log
         self.lock, self.wake, self.changes, self.made = threading.Lock(), threading.Event(), 0, None
+        self.asking = threading.Lock()
         try:
             with open(path, encoding="utf-8") as f:
                 self.now = clean(json.load(f))
@@ -82,6 +84,13 @@ class Screen:
             self.made = out
         return self.made
 
+    def fresh(self):
+        """For the web page: the ticks of the printer if it answers at once, else those here."""
+        t = threading.Thread(target=self.sync, daemon=True)
+        t.start()
+        t.join(1.5)
+        return self.now
+
     # ------------------------------------------------------------ the board of the printer
 
     def run(self):
@@ -98,6 +107,10 @@ class Screen:
             return json.load(r)
 
     def sync(self):
+        with self.asking:
+            return self._sync()
+
+    def _sync(self):
         ip = resolve(self.creator)
         if not ip:
             return False

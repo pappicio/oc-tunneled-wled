@@ -234,11 +234,19 @@ try:
     check("touchscreen: off and on", touch("power", on=False)["result"]["on"] is False and wait(lambda: not strip["on"])
           and touch("power", on=True)["result"]["on"] is True and wait(lambda: strip["on"]))
     check("touchscreen: brightness", touch("brightness", value=80)["result"]["brightness"] == 80 and wait(lambda: strip["bri"] == 204))
-    check("ticks: read once from the printer", wait(lambda: call("/api/screen")[1] == {"rev": 7, "items": ["s:paused", "b:fire", "u:gone"]})
-          and board["read"] == 1, (call("/api/screen"), board))
+    check("ticks: read from the printer", wait(lambda: call("/api/screen")[1] == {"rev": 7, "items": ["s:paused", "b:fire", "u:gone"]}), (call("/api/screen"), board))
+    reads = board["read"]
+    touch("state")
+    time.sleep(0.5)
+    check("ticks: no reading without a reason", board["read"] == reads, board)
+    board["value"] = '{"rev": 7, "items": ["s:paused", "b:fire", "u:gone"]}'.replace("7", "9")
+    touch("state", opened=True)
+    check("ticks: read again when the page opens", wait(lambda: touch("state")["result"]["buttons"].startswith("9.")))
+    board["value"] = '{"rev": 11, "items": ["s:paused", "b:fire", "u:gone"]}'
+    check("ticks: and for the web page", call("/api/screen")[1]["rev"] == 11)
     check("ticks: buttons, without the effect that is not here", [b["id"] for b in touch("buttons")["result"]["items"]] == ["s:paused", "b:fire"])
-    check("ticks: a change goes to the printer", call("/api/screen", {"items": ["b:fire", "s:complete"]})[1]["rev"] == 8
-          and wait(lambda: json.loads(board["value"]) == {"rev": 8, "items": ["b:fire", "s:complete"]}), board)
+    check("ticks: a change goes to the printer", call("/api/screen", {"items": ["b:fire", "s:complete"]})[1]["rev"] == 12
+          and wait(lambda: json.loads(board["value"]) == {"rev": 12, "items": ["b:fire", "s:complete"]}), board)
     check("ticks: wrong ones", [call("/api/screen", x)[0] for x in ({}, {"items": "x"}, {"items": ["s:no"]}, {"items": ["b:../x"]}, {"items": ["b:fire", "b:fire"]})] == [400] * 5)
     got = touch("play", id="s:complete")["result"]
     check("play an action", got["testing"] and got["id"] == "s:complete" and wait(lambda: now()["state"] == "complete"), got)

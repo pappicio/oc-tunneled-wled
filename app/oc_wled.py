@@ -380,7 +380,7 @@ class Daemon:
         if path == "/api/config":
             return {"config": self.cfg, "defaults": config.DEFAULTS, "test_states": list(TEST_STATES)}
         if path == "/api/screen":
-            return self.screen.now
+            return self.screen.fresh()
         if path == "/api/effects":
             return {"effects": self.library.listing(lambda text: self.log(0, text)), "states": list(layers.STATES),
                     "max_layers": layers.MAX_LAYERS}

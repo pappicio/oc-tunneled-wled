@@ -38,6 +38,8 @@ class Agent(threading.Thread):
 
     def answer(self, method, asked):
         asked = asked if isinstance(asked, dict) else {}
+        if method == "buttons" or asked.get("opened"):
+            self.service.screen.wake.set()          # the screen has started, or its page was opened: the ticks again
         if method == "state":
             return self.state()
         if method == "power":
@@ -133,6 +135,7 @@ class Agent(threading.Thread):
                     if "error" in message:                  # the one before is still there: later
                         raise Closed(str(message["error"].get("message")))
                     self.connected = True
+                    self.service.screen.wake.set()  # another Moonraker: SoC or tunneled mode
                 elif "method" in message and "id" in message:
                     self.send(s, self.reply(message))
 

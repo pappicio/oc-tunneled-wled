@@ -30,7 +30,7 @@ On the SBC, as your normal user (for example `pi`), with Python 3.9 or newer:
 
     oc-plugin install https://github.com/pappicio/oc-tunneled-wled
 
-Then open `http://opencreatorsbc.local:8790/` (also in the Mainsail menu, "OC WLED"), tab **WLED**, and press **Search**. In WLED
+Then open `http://<SBC IP>:8790/` (also in the Mainsail menu, "OC WLED"), tab **WLED**, and press **Search**. In WLED
 enable **Config > Sync Interfaces > Receive UDP realtime**. Update: `oc-plugin update oc-tunneled-wled`. Remove:
 `oc-plugin remove oc-tunneled-wled`; the settings stay in `~/printer_data/oc_wled_data`.
 
@@ -85,10 +85,10 @@ machines, and installs the missing ones:
 
 | Machine | Plugin | What it is for |
 |---|---|---|
-| Creator 5 | [opencreator-mdns](https://github.com/pappicio/opencreator-mdns) | the name `opencreatorsoc.local` |
 | Creator 5 | [api-server](https://github.com/pappicio/api-server) | dashboard of the Creator, SoC / tunneled switch, sync with the SBC |
 | SBC | [oc-tunneled-mode-monitor](https://github.com/pappicio/oc-tunneled-mode-monitor) | dashboard of the SBC, SoC / tunneled switch, sync with the Creator |
-| SBC | [oc-tunneled-mdns](https://github.com/pappicio/oc-tunneled-mdns) | the name `opencreatorsbc.local` |
+
+The two machines find each other with OpenCreator's own link ([oc-plugin link](https://opencreatorcfw.github.io/cfw/rpi-klipper/link/)): mDNS is not needed any more. The plugins opencreator-mdns and oc-tunneled-mdns are removed when all the plugins on both machines are up to date.
 
 For itself, this plugin also installs or checks:
 

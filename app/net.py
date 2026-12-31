@@ -1,4 +1,4 @@
-"""Names to IPv4: the names stay in the files, but every connection uses the IP (quicker than asking mDNS each time)."""
+"""Names to IPv4: the names stay in the files, but every connection uses the IP (oc_net.py knows the one of the printer)."""
 import ipaddress
 import re
 import shutil
@@ -7,6 +7,8 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
+
+import oc_net
 
 TTL = 60
 _cache = {}
@@ -39,12 +41,15 @@ def resolve(host):
         return str(ipaddress.IPv4Address(host))
     except ValueError:
         pass
+    ip = oc_net.known(host)
+    if ip:
+        return ip
     now = time.monotonic()
     with _lock:
         ip, when = _cache.get(host, (None, None))
     if when is not None and now - when < TTL:
         return ip
-    ip = _ask(host) or ip
+    ip = _ask(host) or oc_net.saved_ip(host) or ip
     with _lock:
         _cache[host] = (ip, now)
     return ip

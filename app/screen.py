@@ -12,6 +12,7 @@ import urllib.request
 
 import config
 import layers
+import oc_net
 from engine import TEST_STATES
 from net import resolve
 
@@ -109,7 +110,8 @@ class Screen:
 
     def ask(self, ip, path, data=None):
         request = urllib.request.Request("http://%s:%d/api/%s" % (ip, self.port, path), data=data)
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=8) as r:
+        go = oc_net.send if path.startswith("cmd/") else urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+        with go(request, timeout=8) as r:
             return json.load(r)
 
     def sync(self):

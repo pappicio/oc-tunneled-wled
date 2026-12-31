@@ -11,6 +11,9 @@ import sys
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import oc_net  # noqa: E402
+
 PORT = int(os.environ.get("OC_PRINTER_API_PORT") or 8765)
 
 
@@ -23,7 +26,7 @@ def main():
     try:
         request = urllib.request.Request("http://%s:%d/api/cmd/%s" % (host, PORT, command), json.dumps(asked).encode(),
                                          {"Content-Type": "application/json", "X-OC-Timeout": "30"}, method="POST")
-        with urllib.request.urlopen(request, timeout=35) as r:
+        with oc_net.send(request, timeout=35) as r:
             answer = json.load(r)
     except urllib.error.HTTPError as exc:
         sys.exit("The API Server of the printer is too old for this." if exc.code == 404 else "API Server of the printer: %s" % exc)
